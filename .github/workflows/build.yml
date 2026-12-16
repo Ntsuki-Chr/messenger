@@ -1,0 +1,50 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack project
+        run: unzip -q "$(ls *.zip | head -1)" -d proj
+
+      - name: Write config
+        env:
+          S_URL: ${{ secrets.SUPABASE_URL }}
+          S_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: |
+          U=$(printf '%s' "$S_URL" | tr -d '[:space:]')
+          K=$(printf '%s' "$S_KEY" | tr -d '[:space:]')
+          cat > proj/app/src/main/java/com/nagiev/messenger/Config.kt <<EOT
+          package com.nagiev.messenger
+
+          object Config {
+              const val SUPABASE_URL = "$U"
+              const val SUPABASE_KEY = "$K"
+          }
+          EOT
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Build debug APK
+        working-directory: proj
+        run: gradle assembleDebug --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chat-APK
+          path: proj/app/build/outputs/apk/debug/*.apk
+          
